@@ -1,94 +1,117 @@
+import { deletePetPhoto } from '@/services/storage.service';
+import type { CreatePetInput, Pet, UpdatePetInput } from '@/types/pet';
+import { supabase } from '@/utils/supabase';
 
-import { supabase } from "@/utils/supabase";
+async function getAuthenticatedUserId(): Promise<string> {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
 
-export type CreatePetInput = {
-  name: string;
-  animal_type: string;
-  breed: string;
-  date_of_birth: string;
-  gender: "male" | "female" | "unknown";
-  current_weight: number;
-  weight_unit?: "kg" | "lb";
-  color?: string;
-  microchip_number?: string;
-  adoption_date?: string;
-  photo_path?: string;
-  identification_details?: string;
-};
+  if (authError) throw authError;
+  if (!user) throw new Error('User is not logged in');
+
+  return user.id;
+}
 
 // Get all pets belonging to the logged-in user
-export async function getPets() {
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser();
-
-  if (authError) throw authError;
-  if (!user) throw new Error("User is not logged in");
+export async function getPets(): Promise<Pet[]> {
+  const userId = await getAuthenticatedUserId();
 
   const { data, error } = await supabase
-    .from("pets")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
+    .from('pets')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
 
   if (error) throw error;
-  return data;
+  return (data ?? []) as Pet[];
 }
 
-// Get one pet using its ID
-export async function getPetById(petId: string) {
+// Get one pet owned by the logged-in user using its ID
+export async function getPetById(petId: string): Promise<Pet | null> {
+  const userId = await getAuthenticatedUserId();
+
   const { data, error } = await supabase
-    .from("pets")
-    .select("*")
-    .eq("id", petId)
-    .single();
+    .from('pets')
+    .select('*')
+    .eq('id', petId)
+    .eq('user_id', userId)
+    .maybeSingle();
 
   if (error) throw error;
-  return data;
+  return (data as Pet | null) ?? null;
 }
 
-// Create a new pet
-export async function createPet(pet: CreatePetInput) {
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser();
-
-  if (authError) throw authError;
-  if (!user) throw new Error("User is not logged in");
+// Create a new pet for the logged-in user
+export async function createPet(pet: CreatePetInput): Promise<Pet> {
+  const userId = await getAuthenticatedUserId();
 
   const { data, error } = await supabase
-    .from("pets")
+    .from('pets')
     .insert({
       ...pet,
-      user_id: user.id,
+      user_id: userId,
     })
     .select()
     .single();
 
   if (error) throw error;
-  return data;
+  return data as Pet;
 }
 
-// Update pet details
+// Update pet details for a pet owned by the logged-in user
 export async function updatePet(
   petId: string,
-  updates: Partial<CreatePetInput>
-) {
+  updates: UpdatePetInput
+): Promise<Pet | null> {
+  const userId = await getAuthenticatedUserId();
+
   const { data, error } = await supabase
-    .from("pets")
+    .from('pets')
     .update(updates)
-    .eq("id", petId)
+    .eq('id', petId)
+    .eq('user_id', userId)
     .select()
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
-  return data;
+  return (data as Pet | null) ?? null;
 }
 
-// Delete a pet
-export async function deletePet(petId: string) {
-  const { error } = await supabase
-    .from("pets")
-    .delete()
-    .eq("id", petId);
+// Delete a pet owned by the logged-in user and its stored photo if present
+export async function deletePet(petId: string): Promise<void> {
+  const userId = await getAuthenticatedUserId();
 
-  if (error) throw error;
+  const { data: existingPet, error: fetchError } = await supabase
+    .from('pets')
+    .select('id, photo_path')
+    .eq('id', petId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (fetchError) throw fetchError;
+  if (!existingPet) {
+    throw new Error('Pet not found');
+  }
+
+  const { error: deleteError } = await supabase
+    .from('pets')
+    .delete()
+    .eq('id', petId)
+    .eq('user_id', userId);
+
+  if (deleteError) throw deleteError;
+
+  if (existingPet.photo_path) {
+    try {
+      await deletePetPhoto(existingPet.photo_path);
+    } catch (storageError) {
+      const message =
+        storageError instanceof Error ? storageError.message : String(storageError);
+      throw new Error(
+        `Pet record was deleted, but deleting the pet photo failed: ${message}`
+      );
+    }
+  }
 }

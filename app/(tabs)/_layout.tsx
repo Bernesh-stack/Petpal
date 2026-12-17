@@ -49,6 +49,24 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="pets"
+        options={{
+          title: 'Pets',
+          headerShown: false,
+          tabBarIcon: ({ color }) => (
+            <SymbolView
+              name={{
+                ios: 'pawprint.fill',
+                android: 'pets',
+                web: 'pets',
+              }}
+              tintColor={color}
+              size={26}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="two"
         options={{
           title: 'Tab Two',
