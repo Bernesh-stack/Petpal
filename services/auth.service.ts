@@ -1,19 +1,62 @@
-import type { AuthSession, LoginCredentials, SignUpCredentials } from '@/types/auth';
 
-/**
- * Authentication service boundary.
- * Connect these methods to your backend client when implementing auth.
- */
-export const authService = {
-  async login(_credentials: LoginCredentials): Promise<AuthSession> {
-    throw new Error('authService.login is not implemented yet.');
-  },
+import { supabase } from '@/utils/supabase';
 
-  async signUp(_credentials: SignUpCredentials): Promise<AuthSession> {
-    throw new Error('authService.signUp is not implemented yet.');
-  },
+export interface SignUpInput {
+  fullName: string;
+  email: string;
+  password: string;
+}
 
-  async logout(): Promise<void> {
-    throw new Error('authService.logout is not implemented yet.');
-  },
-};
+export async function signUp({
+  fullName,
+  email,
+  password,
+}: SignUpInput) {
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim().toLowerCase(),
+    password,
+    options: {
+      data: {
+        full_name: fullName.trim(),
+      },
+    },
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
+
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export async function login({
+  email,
+  password,
+}: LoginInput) {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
+
+
+export async function logout() {
+  const { error } = await supabase.auth.signOut();
+
+  if (error) {
+    throw error;
+  }
+}
+

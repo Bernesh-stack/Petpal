@@ -1,6 +1,8 @@
-import { useState } from 'react';
 
-import type { User } from '@/types/auth';
+import { useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+
+import { supabase } from '@/utils/supabase';
 
 export interface UseAuthResult {
   user: User | null;
@@ -8,12 +10,34 @@ export interface UseAuthResult {
   isAuthenticated: boolean;
 }
 
-/**
- * Hook for accessing authentication state across screens.
- */
 export function useAuth(): UseAuthResult {
-  const [user] = useState<User | null>(null);
-  const [isLoading] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!isMounted) return;
+
+      setUser(error ? null : data.session?.user ?? null);
+      setIsLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!isMounted) return;
+
+      setUser(session?.user ?? null);
+      setIsLoading(false);
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   return {
     user,
