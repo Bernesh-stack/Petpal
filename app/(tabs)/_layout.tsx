@@ -1,86 +1,136 @@
+import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Link, Tabs } from 'expo-router';
-import { Platform, Pressable } from 'react-native';
+import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Colors from '@/constants/Colors';
-import { useColorScheme } from '@/components/useColorScheme';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import {
+  COLORS,
+  TAB_BAR_COLORS,
+  TAB_BAR_STYLES,
+} from '@/constants/theme';
+
+const ICON_SIZE = 23;
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, Platform.OS === 'web' ? 10 : 8);
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme].tint,
-        // Disable the static render of the header on web
-        // to prevent a hydration error in React Navigation v6.
-        headerShown: useClientOnlyValue(false, true),
-      }}>
+        headerShown: false,
+        tabBarPosition: 'bottom',
+        tabBarActiveTintColor: TAB_BAR_COLORS.active,
+        tabBarInactiveTintColor: TAB_BAR_COLORS.inactive,
+        tabBarHideOnKeyboard: true,
+        sceneStyle: {
+          backgroundColor: COLORS.background,
+        },
+        tabBarStyle: [
+          TAB_BAR_STYLES.bar,
+          {
+            height: 58 + bottomPadding,
+            paddingBottom: bottomPadding,
+          },
+        ],
+        tabBarItemStyle: TAB_BAR_STYLES.item,
+        tabBarLabelStyle: TAB_BAR_STYLES.label,
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Tab One',
-          tabBarIcon: ({ color }) => (
+          title: 'Home',
+          tabBarIcon: ({ color, focused }) => (
             <SymbolView
               name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
+                ios: focused ? 'house.fill' : 'house',
+                android: 'home',
+                web: 'home',
               }}
               tintColor={color}
-              size={28}
+              size={ICON_SIZE}
             />
-          ),
-          headerRight: () => (
-            <Link href="/modal" asChild>
-              <Pressable style={{ marginRight: 15 }}>
-                {({ pressed }) => (
-                  <SymbolView
-                    name={{ ios: 'info.circle', android: 'info', web: 'info' }}
-                    size={25}
-                    tintColor={Colors[colorScheme].text}
-                    style={{ opacity: pressed ? 0.5 : 1 }}
-                  />
-                )}
-              </Pressable>
-            </Link>
           ),
         }}
       />
+
       <Tabs.Screen
         name="pets"
         options={{
-          title: 'Pets',
-          headerShown: false,
-          tabBarIcon: ({ color }) => (
+          title: 'My Pets',
+          tabBarIcon: ({ color, focused }) => (
             <SymbolView
               name={{
-                ios: 'pawprint.fill',
+                ios: focused ? 'pawprint.fill' : 'pawprint',
                 android: 'pets',
                 web: 'pets',
               }}
               tintColor={color}
-              size={26}
+              size={ICON_SIZE}
             />
           ),
         }}
       />
+
       <Tabs.Screen
-        name="two"
+        name="care"
         options={{
-          title: 'Tab Two',
+          title: 'Care',
+          tabBarIcon: ({ color, focused }) => (
+            <SymbolView
+              name={{
+                ios: focused ? 'heart.fill' : 'heart',
+                android: focused ? 'favorite' : 'favorite_border',
+                web: focused ? 'favorite' : 'favorite_border',
+              }}
+              tintColor={color}
+              size={ICON_SIZE}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          title: 'Calendar',
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
+                ios: 'calendar',
+                android: 'calendar_today',
+                web: 'calendar_today',
               }}
               tintColor={color}
-              size={28}
+              size={ICON_SIZE}
             />
           ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color, focused }) => (
+            <SymbolView
+              name={{
+                ios: focused ? 'person.fill' : 'person',
+                android: focused ? 'person' : 'person_outline',
+                web: focused ? 'person' : 'person_outline',
+              }}
+              tintColor={color}
+              size={ICON_SIZE}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="two"
+        options={{
+          href: null,
         }}
       />
     </Tabs>

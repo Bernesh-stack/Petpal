@@ -428,6 +428,33 @@ export const SIGNUP_STYLES = StyleSheet.create({
   },
 });
 
+// Bottom Tab Bar tokens & styles
+export const TAB_BAR_COLORS = {
+  active: COLORS.primary,
+  inactive: '#3F433E',
+  background: COLORS.surface,
+  border: COLORS.border,
+} as const;
+
+export const TAB_BAR_STYLES = StyleSheet.create({
+  bar: {
+    backgroundColor: TAB_BAR_COLORS.background,
+    borderTopWidth: 1,
+    borderTopColor: TAB_BAR_COLORS.border,
+    elevation: 0,
+    shadowOpacity: 0,
+    paddingTop: 8,
+  },
+  item: {
+    paddingVertical: 2,
+  },
+  label: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+});
+
 // Login Screen Styles
 export const LOGIN_STYLES = StyleSheet.create({
   container: {
