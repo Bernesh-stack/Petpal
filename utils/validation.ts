@@ -1,5 +1,5 @@
 import type { CreatePetInput, PetGender, PetSpecies, WeightUnit } from '@/types/pet';
-
+import type { CreateVaccinationInput } from '@/types/vaccination';
 const VALID_PET_SPECIES: readonly PetSpecies[] = [
   'dog',
   'cat',
@@ -122,6 +122,81 @@ export function validatePetForm(
     !isValidPastOrTodayDate(input.adoption_date)
   ) {
     errors.adoption_date = 'Adoption date must be a valid date not in the future.';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+
+export interface VaccinationFormErrors {
+  vaccine_name?: string;
+  vaccination_date?: string;
+  next_due_date?: string;
+}
+
+export interface VaccinationValidationResult {
+  isValid: boolean;
+  errors: VaccinationFormErrors;
+}
+
+function parseStrictYMDDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+
+  return parsed;
+}
+
+export function validateVaccination(
+  vaccination: CreateVaccinationInput
+): VaccinationValidationResult {
+  const errors: VaccinationFormErrors = {};
+
+  const vaccineName = vaccination.vaccine_name.trim();
+
+  if (!vaccineName) {
+    errors.vaccine_name = 'Vaccine name is required.';
+  }
+
+  const endOfToday = new Date();
+  endOfToday.setHours(23, 59, 59, 999);
+
+  const vaccinationDate = parseStrictYMDDate(vaccination.vaccination_date);
+
+  if (!vaccinationDate) {
+    errors.vaccination_date = 'Enter a valid vaccination date.';
+  } else if (vaccinationDate.getTime() > endOfToday.getTime()) {
+    errors.vaccination_date = 'Vaccination date cannot be in the future.';
+  }
+
+  const rawNextDueDate = vaccination.next_due_date?.trim();
+  if (rawNextDueDate) {
+    const nextDueDate = parseStrictYMDDate(rawNextDueDate);
+
+    if (!nextDueDate) {
+      errors.next_due_date = 'Enter a valid next due date.';
+    } else if (
+      vaccinationDate &&
+      nextDueDate.getTime() < vaccinationDate.getTime()
+    ) {
+      errors.next_due_date =
+        'Next due date cannot be before vaccination date.';
+    }
   }
 
   return {

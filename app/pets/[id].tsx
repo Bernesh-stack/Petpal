@@ -683,21 +683,36 @@ export default function PetDetailScreen() {
                 />
               </AppCard>
 
-              <View style={{ gap: SPACING.sm }}>
-                <AppButton
-                  title="Edit"
-                  onPress={handleStartEdit}
-                  disabled={isDeleting}
-                />
-                <AppButton
-                  title="Delete Pet"
-                  variant="outline"
-                  onPress={handleConfirmDelete}
-                  loading={isDeleting}
-                  disabled={isDeleting}
-                  style={{ borderColor: COLORS.error }}
-                />
-              </View>
+
+      <View style={{ gap: SPACING.sm }}>
+        <AppButton
+          title="Vaccination Records"
+          variant="outline"
+          onPress={() =>
+            router.push({
+              pathname: '/(tabs)/Vaccination',
+              params: { petId: pet.id },
+            })
+          }
+          disabled={isDeleting}
+        />
+
+        <AppButton
+          title="Edit"
+          onPress={handleStartEdit}
+          disabled={isDeleting}
+        />
+
+        <AppButton
+          title="Delete Pet"
+          variant="outline"
+          onPress={handleConfirmDelete}
+          loading={isDeleting}
+          disabled={isDeleting}
+          style={{ borderColor: COLORS.error }}
+        />
+      </View>
+
             </>
           )}
         </ScrollView>

@@ -505,3 +505,174 @@ export const LOGIN_STYLES = StyleSheet.create({
     opacity: 0.78,
   },
 });
+
+// Vaccination Screen Styles
+export const VACCINATION_STYLES = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    padding: SPACING.md,
+  },
+  heading: {
+    fontSize: TYPOGRAPHY.heading,
+    fontWeight: '700',
+    color: COLORS.text,
+    marginBottom: SPACING.xs,
+  },
+  subtitle: {
+    fontSize: TYPOGRAPHY.body,
+    color: COLORS.textSecondary,
+    marginBottom: SPACING.lg,
+  },
+  list: {
+    flexGrow: 1,
+    paddingBottom: SPACING.xl,
+  },
+  empty: {
+    textAlign: 'center',
+    color: COLORS.textSecondary,
+    marginTop: SPACING.xl,
+  },
+
+addButton: {
+  backgroundColor: COLORS.primary,
+  padding: SPACING.md,
+  borderRadius: RADIUS.md,
+  alignItems: 'center',
+  marginVertical: SPACING.md,
+},
+
+  addButtonText: {
+    color: COLORS.surface,
+    fontSize: TYPOGRAPHY.body,
+    fontWeight: '600',
+  },
+
+});
+
+// Vaccination Form Styles
+export const VACCINATION_FORM_STYLES = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  content: {
+    padding: SPACING.md,
+    paddingBottom: SPACING.xxl,
+  },
+  heading: {
+    fontSize: TYPOGRAPHY.heading,
+    fontWeight: '700',
+    color: COLORS.text,
+    marginBottom: SPACING.lg,
+  },
+  field: {
+    marginBottom: SPACING.md,
+  },
+  label: {
+    fontSize: TYPOGRAPHY.caption,
+    fontWeight: '600',
+    color: COLORS.text,
+    marginBottom: SPACING.xs,
+  },
+  input: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    fontSize: TYPOGRAPHY.body,
+    color: COLORS.text,
+  },
+  multiline: {
+    minHeight: 90,
+    textAlignVertical: 'top',
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: SPACING.md,
+    marginTop: SPACING.md,
+  },
+  cancelButton: {
+    color: COLORS.textSecondary,
+    fontSize: TYPOGRAPHY.body,
+    padding: SPACING.sm,
+  },
+  submitButton: {
+    backgroundColor: COLORS.primary,
+    color: COLORS.surface,
+    fontSize: TYPOGRAPHY.body,
+    fontWeight: '600',
+    overflow: 'hidden',
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+  },
+  disabledButton: {
+    opacity: 0.5,
+  },
+});
+
+// Vaccination Card Styles
+export const VACCINATION_CARD_STYLES = StyleSheet.create({
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+  },
+  titleContainer: {
+    flex: 1,
+  },
+  vaccineName: {
+    fontSize: TYPOGRAPHY.title,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  category: {
+    color: COLORS.primary,
+    fontSize: TYPOGRAPHY.caption,
+    marginTop: SPACING.xs,
+  },
+  statusBadge: {
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.full,
+  },
+  statusText: {
+    fontSize: TYPOGRAPHY.small,
+    fontWeight: '600',
+  },
+  completed: {
+    color: COLORS.success,
+    fontSize: TYPOGRAPHY.caption,
+    marginTop: SPACING.md,
+  },
+  date: {
+    color: COLORS.textSecondary,
+    marginTop: SPACING.sm,
+    fontSize: TYPOGRAPHY.body,
+  },
+  dueDate: {
+    color: COLORS.warning,
+    marginTop: SPACING.xs,
+    fontSize: TYPOGRAPHY.caption,
+  },
+  detail: {
+    color: COLORS.textSecondary,
+    marginTop: SPACING.xs,
+    fontSize: TYPOGRAPHY.caption,
+  },
+});
+

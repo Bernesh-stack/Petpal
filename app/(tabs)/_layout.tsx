@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Platform } from 'react-native';
+import { Platform, Pressable, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -22,7 +22,47 @@ export default function TabLayout() {
         tabBarPosition: 'bottom',
         tabBarActiveTintColor: TAB_BAR_COLORS.active,
         tabBarInactiveTintColor: TAB_BAR_COLORS.inactive,
+        tabBarActiveBackgroundColor: 'transparent',
+        tabBarInactiveBackgroundColor: 'transparent',
         tabBarHideOnKeyboard: true,
+        tabBarButton: ({
+          children,
+          onPress,
+          onLongPress,
+          style,
+          testID,
+          accessibilityState,
+          accessibilityLabel,
+          'aria-selected': ariaSelected,
+        }) => (
+          <Pressable
+            onPress={onPress}
+            onLongPress={onLongPress}
+            testID={testID}
+            accessibilityRole="tab"
+            accessibilityState={accessibilityState}
+            accessibilityLabel={accessibilityLabel}
+            aria-selected={ariaSelected}
+            android_ripple={{ color: 'transparent' }}
+            style={({ pressed }) => [style, pressed && { opacity: 0.7 }]}
+          >
+            {children}
+          </Pressable>
+        ),
+        tabBarLabel: ({ focused, color, children }) => (
+          <Text
+            numberOfLines={1}
+            style={[
+              TAB_BAR_STYLES.label,
+              {
+                color: focused ? TAB_BAR_COLORS.active : color,
+                fontWeight: focused ? '600' : '500',
+              },
+            ]}
+          >
+            {children}
+          </Text>
+        ),
         sceneStyle: {
           backgroundColor: COLORS.background,
         },
