@@ -168,6 +168,13 @@ export default function TabLayout() {
       />
 
       <Tabs.Screen
+        name="Vaccination"
+        options={{
+          href: null,
+        }}
+      />
+
+      <Tabs.Screen
         name="two"
         options={{
           href: null,

@@ -1,5 +1,8 @@
-
-export type VaccinationStatus = 'completed' | 'upcoming' | 'overdue';
+export type VaccinationStatus =
+  | 'completed'
+  | 'upcoming'
+  | 'due_today'
+  | 'overdue';
 
 export interface Vaccination {
   id: string;
@@ -28,5 +31,6 @@ export interface CreateVaccinationInput {
   notes?: string | null;
 }
 
-export type UpdateVaccinationInput =
-  Partial<Omit<CreateVaccinationInput, 'pet_id'>>;
+export type UpdateVaccinationInput = Partial<
+  Omit<CreateVaccinationInput, 'pet_id'>
+>;

@@ -1,7 +1,13 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import React from 'react';
-import { Image, Pressable, StatusBar, Text, View } from 'react-native';
+import {
+  Image,
+  StatusBar,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { COLORS, WELCOME_STYLES as styles } from '@/constants/theme';
@@ -53,29 +59,25 @@ export default function WelcomeScreen() {
         </View>
 
         <View style={styles.actions}>
-          <Pressable
+          <TouchableOpacity
             accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.primaryButton,
-              pressed && styles.pressed,
-            ]}
+            activeOpacity={0.82}
+            style={styles.primaryButton}
             onPress={() => router.push('/(auth)/signup')}
           >
             <Text style={styles.primaryButtonText}>Get started</Text>
-          </Pressable>
+          </TouchableOpacity>
 
-          <Pressable
+          <TouchableOpacity
             accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.secondaryLinkButton,
-              pressed && styles.pressed,
-            ]}
+            activeOpacity={0.7}
+            style={styles.secondaryLinkButton}
             onPress={() => router.push('/(auth)/login')}
           >
             <Text style={styles.secondaryLinkText}>
               I already have an account
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         </View>
       </View>
     </SafeAreaView>

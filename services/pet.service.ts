@@ -1,8 +1,9 @@
+import { ensureUserProfile } from '@/services/auth.service';
 import { deletePetPhoto } from '@/services/storage.service';
 import type { CreatePetInput, Pet, UpdatePetInput } from '@/types/pet';
 import { supabase } from '@/utils/supabase';
 
-async function getAuthenticatedUserId(): Promise<string> {
+async function getAuthenticatedUser() {
   const {
     data: { user },
     error: authError,
@@ -11,6 +12,11 @@ async function getAuthenticatedUserId(): Promise<string> {
   if (authError) throw authError;
   if (!user) throw new Error('User is not logged in');
 
+  return user;
+}
+
+async function getAuthenticatedUserId(): Promise<string> {
+  const user = await getAuthenticatedUser();
   return user.id;
 }
 
@@ -45,13 +51,14 @@ export async function getPetById(petId: string): Promise<Pet | null> {
 
 // Create a new pet for the logged-in user
 export async function createPet(pet: CreatePetInput): Promise<Pet> {
-  const userId = await getAuthenticatedUserId();
+  const user = await getAuthenticatedUser();
+  await ensureUserProfile(user);
 
   const { data, error } = await supabase
     .from('pets')
     .insert({
       ...pet,
-      user_id: userId,
+      user_id: user.id,
     })
     .select()
     .single();

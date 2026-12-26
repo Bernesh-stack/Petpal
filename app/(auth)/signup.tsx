@@ -10,6 +10,7 @@ import {
   StatusBar,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -151,16 +152,14 @@ export default function SignUpScreen() {
                   secureTextEntry={!showPassword}
                   autoComplete="new-password"
                 />
-                <Pressable
+                <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={
                     showPassword ? 'Hide password' : 'Show password'
                   }
+                  activeOpacity={0.7}
                   onPress={() => setShowPassword((prev) => !prev)}
-                  style={({ pressed }) => [
-                    common.eyeButton,
-                    pressed && styles.pressed,
-                  ]}
+                  style={common.eyeButton}
                 >
                   <SymbolView
                     name={
@@ -179,7 +178,7 @@ export default function SignUpScreen() {
                     size={20}
                     tintColor={COLORS.textSecondary}
                   />
-                </Pressable>
+                </TouchableOpacity>
               </View>
             </View>
 
@@ -195,18 +194,16 @@ export default function SignUpScreen() {
                   secureTextEntry={!showConfirmPassword}
                   autoComplete="new-password"
                 />
-                <Pressable
+                <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={
                     showConfirmPassword
                       ? 'Hide confirm password'
                       : 'Show confirm password'
                   }
+                  activeOpacity={0.7}
                   onPress={() => setShowConfirmPassword((prev) => !prev)}
-                  style={({ pressed }) => [
-                    common.eyeButton,
-                    pressed && styles.pressed,
-                  ]}
+                  style={common.eyeButton}
                 >
                   <SymbolView
                     name={
@@ -225,7 +222,7 @@ export default function SignUpScreen() {
                     size={20}
                     tintColor={COLORS.textSecondary}
                   />
-                </Pressable>
+                </TouchableOpacity>
               </View>
             </View>
           </View>
@@ -254,12 +251,12 @@ export default function SignUpScreen() {
             </Text>
           </Pressable>
 
-          <Pressable
+          <TouchableOpacity
             accessibilityRole="button"
-            style={({ pressed }) => [
+            activeOpacity={0.82}
+            style={[
               common.primaryButton,
               loading && common.primaryButtonDisabled,
-              pressed && !loading && styles.pressed,
             ]}
             onPress={handleSignUp}
             disabled={loading}
@@ -267,7 +264,7 @@ export default function SignUpScreen() {
             <Text style={common.primaryButtonText}>
               {loading ? 'Creating account...' : 'Create account'}
             </Text>
-          </Pressable>
+          </TouchableOpacity>
 
           <View style={common.dividerRow}>
             <View style={common.dividerLine} />
@@ -275,12 +272,10 @@ export default function SignUpScreen() {
             <View style={common.dividerLine} />
           </View>
 
-          <Pressable
+          <TouchableOpacity
             accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.googleButton,
-              pressed && styles.pressed,
-            ]}
+            activeOpacity={0.8}
+            style={styles.googleButton}
             onPress={() =>
               Alert.alert(
                 'Google Sign-In',
@@ -292,7 +287,7 @@ export default function SignUpScreen() {
               <Text style={styles.googleBadgeText}>G</Text>
             </View>
             <Text style={styles.googleButtonText}>Continue with Google</Text>
-          </Pressable>
+          </TouchableOpacity>
 
           <View style={[common.footerRow, styles.loginRow]}>
             <Text style={common.footerText}>Already have an account?</Text>

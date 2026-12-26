@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 
 import { AUTH_COMMON_STYLES as common, COLORS } from '@/constants/theme';
 
@@ -25,18 +25,19 @@ export function AuthHeader({ onBack }: AuthHeaderProps) {
 
   return (
     <View style={common.headerRow}>
-      <Pressable
+      <TouchableOpacity
         onPress={handleBack}
         accessibilityRole="button"
         accessibilityLabel="Go back"
-        style={({ pressed }) => [common.backButton, pressed && common.pressed]}
+        activeOpacity={0.75}
+        style={common.backButton}
       >
         <SymbolView
           name={{ ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' }}
           size={18}
           tintColor={COLORS.text}
         />
-      </Pressable>
+      </TouchableOpacity>
 
       <View style={common.brandRow}>
         <View style={common.logoCircle}>

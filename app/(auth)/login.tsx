@@ -10,6 +10,7 @@ import {
   StatusBar,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -97,16 +98,14 @@ export default function LoginScreen() {
                     secureTextEntry={!showPassword}
                     autoComplete="current-password"
                   />
-                  <Pressable
+                  <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel={
                       showPassword ? 'Hide password' : 'Show password'
                     }
+                    activeOpacity={0.7}
                     onPress={() => setShowPassword((prev) => !prev)}
-                    style={({ pressed }) => [
-                      common.eyeButton,
-                      pressed && styles.pressed,
-                    ]}
+                    style={common.eyeButton}
                   >
                     <SymbolView
                       name={
@@ -125,7 +124,7 @@ export default function LoginScreen() {
                       size={20}
                       tintColor={COLORS.textSecondary}
                     />
-                  </Pressable>
+                  </TouchableOpacity>
                 </View>
               </View>
 
@@ -142,13 +141,13 @@ export default function LoginScreen() {
               </Pressable>
             </View>
 
-            <Pressable
+            <TouchableOpacity
               accessibilityRole="button"
-              style={({ pressed }) => [
+              activeOpacity={0.82}
+              style={[
                 common.primaryButton,
                 styles.submitButton,
                 loading && common.primaryButtonDisabled,
-                pressed && !loading && styles.pressed,
               ]}
               onPress={handleLogin}
               disabled={loading}
@@ -156,7 +155,7 @@ export default function LoginScreen() {
               <Text style={common.primaryButtonText}>
                 {loading ? 'Logging in...' : 'Log in'}
               </Text>
-            </Pressable>
+            </TouchableOpacity>
 
             <View style={common.dividerRow}>
               <View style={common.dividerLine} />

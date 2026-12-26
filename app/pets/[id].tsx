@@ -1,22 +1,27 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Platform,
-  Pressable,
   ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton } from '@/components/ui/AppButton';
-import { AppCard } from '@/components/ui/AppCard';
-import { AppText } from '@/components/ui/AppText';
-import { Input } from '@/components/ui/Input';
-import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
-import { COLORS, RADIUS, SPACING } from '@/constants/theme';
+import { PetPhoto } from '@/components/pet/PetPhoto';
+import {
+  ADD_PET_STYLES as formStyles,
+  COLORS,
+  PET_PROFILE_STYLES as styles,
+  SPACING,
+} from '@/constants/theme';
 import { deletePet, getPetById, updatePet } from '@/services/pet.service';
+import { getVaccinations } from '@/services/vaccination.service';
 import type {
   Pet,
   PetGender,
@@ -24,6 +29,13 @@ import type {
   UpdatePetInput,
   WeightUnit,
 } from '@/types/pet';
+import {
+  formatLabel,
+  formatLongDate,
+  formatPetAge,
+  formatShortDate,
+} from '@/utils/petDisplay';
+import { supabase } from '@/utils/supabase';
 import { type PetFormErrors, validatePetForm } from '@/utils/validation';
 
 const SPECIES_OPTIONS: readonly PetSpecies[] = [
@@ -50,6 +62,24 @@ interface PetFormState {
   identification_details: string;
 }
 
+interface CareSummary {
+  vaccination: string;
+  medication: string;
+  feeding: string;
+  grooming: string;
+  appointment: string;
+  emergency: string;
+}
+
+const EMPTY_CARE_SUMMARY: CareSummary = {
+  vaccination: 'No records yet',
+  medication: 'No medications yet',
+  feeding: 'No schedule yet',
+  grooming: 'No routine yet',
+  appointment: 'No appointments yet',
+  emergency: 'Emergency contacts & critical care notes',
+};
+
 function petToFormState(pet: Pet): PetFormState {
   return {
     name: pet.name,
@@ -66,95 +96,27 @@ function petToFormState(pet: Pet): PetFormState {
   };
 }
 
-function formatLabel(value: string): string {
-  if (!value) return '—';
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-interface DetailRowProps {
+function DetailRow({
+  label,
+  value,
+  isLast = false,
+}: {
   label: string;
   value: string | null | undefined;
-}
-
-function DetailRow({ label, value }: DetailRowProps) {
+  isLast?: boolean;
+}) {
+  const hasValue = Boolean(value && value.trim().length > 0);
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        paddingVertical: SPACING.sm,
-        borderBottomWidth: 1,
-        borderBottomColor: COLORS.border,
-        gap: SPACING.md,
-      }}
-    >
-      <AppText variant="body" color={COLORS.textSecondary} style={{ fontSize: 14 }}>
-        {label}
-      </AppText>
-      <AppText
-        variant="body"
-        color={COLORS.text}
-        style={{ fontSize: 14, fontWeight: '600', flex: 1, textAlign: 'right' }}
+    <View style={[styles.detailRow, isLast && styles.detailRowLast]}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text
+        style={[
+          styles.detailValue,
+          !hasValue && styles.detailValueMuted,
+        ]}
       >
-        {value && value.trim().length > 0 ? value : 'Not specified'}
-      </AppText>
-    </View>
-  );
-}
-
-interface OptionSelectorProps<T extends string> {
-  label: string;
-  options: readonly T[];
-  value: T;
-  onChange: (next: T) => void;
-  error?: string;
-}
-
-function OptionSelector<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  error,
-}: OptionSelectorProps<T>) {
-  return (
-    <View style={{ gap: 6 }}>
-      <AppText variant="caption" color={COLORS.text} style={{ fontWeight: '600' }}>
-        {label}
-      </AppText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm }}>
-        {options.map((option) => {
-          const isSelected = option === value;
-          return (
-            <Pressable
-              key={option}
-              onPress={() => onChange(option)}
-              style={{
-                paddingHorizontal: SPACING.md,
-                paddingVertical: SPACING.sm,
-                borderRadius: RADIUS.full,
-                borderWidth: 1,
-                borderColor: isSelected ? COLORS.primary : COLORS.border,
-                backgroundColor: isSelected ? COLORS.primary : COLORS.surface,
-              }}
-            >
-              <AppText
-                variant="caption"
-                color={isSelected ? '#FFFFFF' : COLORS.text}
-                style={{ fontWeight: '600' }}
-              >
-                {formatLabel(option)}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
-      {error ? (
-        <AppText variant="caption" color={COLORS.error}>
-          {error}
-        </AppText>
-      ) : null}
+        {hasValue ? value : 'Not added'}
+      </Text>
     </View>
   );
 }
@@ -167,6 +129,8 @@ export default function PetDetailScreen() {
   const isMountedRef = useRef(true);
 
   const [pet, setPet] = useState<Pet | null>(null);
+  const [careSummary, setCareSummary] =
+    useState<CareSummary>(EMPTY_CARE_SUMMARY);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -191,10 +155,107 @@ export default function PetDetailScreen() {
     try {
       const fetched = await getPetById(petId);
       if (!isMountedRef.current) return;
+
       setPet(fetched);
-      if (fetched) {
-        setForm(petToFormState(fetched));
+      if (!fetched) {
+        setIsLoading(false);
+        return;
       }
+
+      setForm(petToFormState(fetched));
+
+      const [vacRes, medRes, careRes, apptRes, emergencyRes] =
+        await Promise.allSettled([
+          getVaccinations(fetched.id),
+          supabase
+            .from('medications')
+            .select('name, frequency')
+            .eq('pet_id', fetched.id)
+            .order('start_date', { ascending: false })
+            .limit(1),
+          supabase
+            .from('care_schedules')
+            .select('care_type, title')
+            .eq('pet_id', fetched.id)
+            .order('scheduled_at', { ascending: true }),
+          supabase
+            .from('appointments')
+            .select('title, clinic_name, appointment_at')
+            .eq('pet_id', fetched.id)
+            .order('appointment_at', { ascending: true })
+            .limit(1),
+          supabase
+            .from('pet_emergency_info')
+            .select('emergency_contact_name, emergency_clinic_name')
+            .eq('pet_id', fetched.id)
+            .maybeSingle(),
+        ]);
+
+      if (!isMountedRef.current) return;
+
+      let vaccination = 'No records yet';
+      if (vacRes.status === 'fulfilled' && vacRes.value.length > 0) {
+        const next =
+          [...vacRes.value]
+            .filter((v) => v.next_due_date)
+            .sort((a, b) =>
+              (a.next_due_date ?? '').localeCompare(b.next_due_date ?? '')
+            )[0] ?? vacRes.value[0];
+        vaccination = next.next_due_date
+          ? `${next.vaccine_name} due ${formatShortDate(next.next_due_date)}`
+          : `${next.vaccine_name} recorded`;
+      }
+
+      let medication = 'No medications yet';
+      if (
+        medRes.status === 'fulfilled' &&
+        !medRes.value.error &&
+        medRes.value.data?.[0]
+      ) {
+        const med = medRes.value.data[0];
+        medication = `${med.name} · ${med.frequency}`;
+      }
+
+      let feeding = 'No schedule yet';
+      let grooming = 'No routine yet';
+      if (careRes.status === 'fulfilled' && !careRes.value.error) {
+        const rows = careRes.value.data ?? [];
+        const feedRow = rows.find((r) => r.care_type === 'feeding');
+        const groomRow = rows.find((r) => r.care_type === 'grooming');
+        if (feedRow) feeding = feedRow.title;
+        if (groomRow) grooming = groomRow.title;
+      }
+
+      let appointment = 'No appointments yet';
+      if (
+        apptRes.status === 'fulfilled' &&
+        !apptRes.value.error &&
+        apptRes.value.data?.[0]
+      ) {
+        const appt = apptRes.value.data[0];
+        appointment = appt.clinic_name || appt.title;
+      }
+
+      let emergency = 'Emergency contacts & critical care notes';
+      if (
+        emergencyRes.status === 'fulfilled' &&
+        !emergencyRes.value.error &&
+        emergencyRes.value.data
+      ) {
+        const info = emergencyRes.value.data;
+        emergency = [info.emergency_contact_name, info.emergency_clinic_name]
+          .filter(Boolean)
+          .join(' · ');
+      }
+
+      setCareSummary({
+        vaccination,
+        medication,
+        feeding,
+        grooming,
+        appointment,
+        emergency,
+      });
     } catch (error) {
       if (!isMountedRef.current) return;
       setLoadError(
@@ -209,12 +270,32 @@ export default function PetDetailScreen() {
 
   useEffect(() => {
     isMountedRef.current = true;
-    loadPet();
-
     return () => {
       isMountedRef.current = false;
     };
-  }, [loadPet]);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isEditing) {
+        loadPet();
+      }
+    }, [loadPet, isEditing])
+  );
+
+  const handleBack = () => {
+    if (isEditing) {
+      setIsEditing(false);
+      setActionError(null);
+      setFormErrors({});
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace('/(tabs)/pets');
+  };
 
   const handleStartEdit = () => {
     if (!pet) return;
@@ -225,20 +306,12 @@ export default function PetDetailScreen() {
     setIsEditing(true);
   };
 
-  const handleCancelEdit = () => {
-    if (pet) {
-      setForm(petToFormState(pet));
-    }
-    setFormErrors({});
-    setActionError(null);
-    setIsEditing(false);
-  };
-
   const handleSave = async () => {
     if (!pet || !form) return;
 
     const trimmedWeight = form.current_weight.trim();
-    const parsedWeight = trimmedWeight === '' ? Number.NaN : Number(trimmedWeight);
+    const parsedWeight =
+      trimmedWeight === '' ? Number.NaN : Number(trimmedWeight);
 
     const payload: UpdatePetInput = {
       name: form.name.trim(),
@@ -338,385 +411,648 @@ export default function PetDetailScreen() {
   };
 
   return (
-    <ScreenWrapper padding={0}>
-      <Stack.Screen
-        options={{
-          title: pet?.name ?? 'Pet Profile',
-          headerStyle: { backgroundColor: COLORS.background },
-          headerTintColor: COLORS.text,
-          headerShadowVisible: false,
-        }}
-      />
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <Stack.Screen options={{ headerShown: false }} />
+
+      <View style={styles.topBar}>
+        <View style={styles.topBarLeft}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            activeOpacity={0.75}
+            style={styles.backButton}
+            onPress={handleBack}
+          >
+            <SymbolView
+              name={{
+                ios: 'arrow.left',
+                android: 'arrow_back',
+                web: 'arrow_back',
+              }}
+              size={18}
+              tintColor={COLORS.text}
+            />
+          </TouchableOpacity>
+          <Text style={styles.topBarTitle}>
+            {isEditing ? 'Edit profile' : 'Pet profile'}
+          </Text>
+        </View>
+
+        {pet && !isEditing ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            activeOpacity={0.8}
+            style={styles.editPill}
+            onPress={handleStartEdit}
+          >
+            <SymbolView
+              name={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+              size={14}
+              tintColor={COLORS.text}
+            />
+            <Text style={styles.editPillText}>Edit Profile</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       {isLoading ? (
         <View
           style={{
             flex: 1,
-            alignItems: 'center',
             justifyContent: 'center',
+            alignItems: 'center',
             gap: SPACING.sm,
-            padding: SPACING.md,
           }}
         >
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <AppText variant="body" color={COLORS.textSecondary}>
-            Loading pet profile...
-          </AppText>
+          <Text style={styles.detailLabel}>Loading pet profile...</Text>
         </View>
       ) : loadError ? (
-        <View style={{ flex: 1, justifyContent: 'center', padding: SPACING.md }}>
-          <AppCard
-            style={{
-              alignItems: 'center',
-              paddingVertical: SPACING.xl,
-              paddingHorizontal: SPACING.lg,
-            }}
-          >
-            <AppText
-              variant="title"
-              color={COLORS.error}
-              style={{ fontWeight: '700', textAlign: 'center' }}
-            >
+        <View style={{ flex: 1, justifyContent: 'center', padding: SPACING.lg }}>
+          <View style={[styles.aboutCard, { padding: 24, alignItems: 'center', gap: 10 }]}>
+            <Text style={[styles.sectionHeading, { color: COLORS.error, marginBottom: 0 }]}>
               Could not load pet
-            </AppText>
-            <AppText
-              variant="body"
-              color={COLORS.textSecondary}
-              style={{
-                marginTop: SPACING.xs,
-                marginBottom: SPACING.lg,
-                textAlign: 'center',
-              }}
-            >
+            </Text>
+            <Text style={[styles.detailLabel, { textAlign: 'center' }]}>
               {loadError}
-            </AppText>
-            <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-              <AppButton title="Retry" onPress={loadPet} />
-              <AppButton
-                title="Back"
-                variant="outline"
-                onPress={() => router.back()}
-              />
-            </View>
-          </AppCard>
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.82}
+              style={[formStyles.saveButton, { width: '100%', marginTop: 8 }]}
+              onPress={loadPet}
+            >
+              <Text style={formStyles.saveButtonText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : !pet ? (
-        <View style={{ flex: 1, justifyContent: 'center', padding: SPACING.md }}>
-          <AppCard
-            style={{
-              alignItems: 'center',
-              paddingVertical: SPACING.xl,
-              paddingHorizontal: SPACING.lg,
-            }}
-          >
-            <AppText
-              variant="title"
-              color={COLORS.text}
-              style={{ fontWeight: '700', textAlign: 'center' }}
-            >
+        <View style={{ flex: 1, justifyContent: 'center', padding: SPACING.lg }}>
+          <View style={[styles.aboutCard, { padding: 24, alignItems: 'center', gap: 10 }]}>
+            <Text style={[styles.sectionHeading, { marginBottom: 0 }]}>
               Pet not found
-            </AppText>
-            <AppText
-              variant="body"
-              color={COLORS.textSecondary}
-              style={{
-                marginTop: SPACING.xs,
-                marginBottom: SPACING.lg,
-                textAlign: 'center',
-              }}
-            >
+            </Text>
+            <Text style={[styles.detailLabel, { textAlign: 'center' }]}>
               This pet profile may have been deleted or is no longer available.
-            </AppText>
-            <AppButton
-              title="Back to My Pets"
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.82}
+              style={[formStyles.saveButton, { width: '100%', marginTop: 8 }]}
               onPress={() => router.replace('/(tabs)/pets')}
-            />
-          </AppCard>
+            >
+              <Text style={formStyles.saveButtonText}>Back to My Pets</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={{
-            padding: SPACING.md,
-            paddingBottom: SPACING.xxl,
-            gap: SPACING.md,
-          }}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {successMessage ? (
-            <AppCard
-              style={{
-                backgroundColor: COLORS.primaryLight,
-                borderColor: COLORS.success,
-              }}
+            <View
+              style={[
+                styles.bannerCard,
+                {
+                  backgroundColor: COLORS.primaryLight,
+                  borderColor: COLORS.success,
+                },
+              ]}
             >
-              <AppText
-                variant="body"
-                color={COLORS.primary}
-                style={{ fontWeight: '600', fontSize: 14 }}
+              <Text
+                style={{
+                  color: COLORS.primary,
+                  fontWeight: '600',
+                  fontSize: 13.5,
+                }}
               >
                 {successMessage}
-              </AppText>
-            </AppCard>
+              </Text>
+            </View>
           ) : null}
 
           {actionError ? (
-            <AppCard style={{ borderColor: COLORS.error }}>
-              <AppText
-                variant="body"
-                color={COLORS.error}
-                style={{ fontWeight: '600', fontSize: 14 }}
+            <View
+              style={[
+                styles.bannerCard,
+                { backgroundColor: '#FDF1EF', borderColor: COLORS.error },
+              ]}
+            >
+              <Text
+                style={{
+                  color: COLORS.error,
+                  fontWeight: '600',
+                  fontSize: 13.5,
+                }}
               >
                 {actionError}
-              </AppText>
-            </AppCard>
+              </Text>
+            </View>
           ) : null}
 
-          <AppCard style={{ alignItems: 'center', paddingVertical: SPACING.lg }}>
-            {pet.photo_path ? (
-              <Image
-                source={{ uri: pet.photo_path }}
-                style={{
-                  width: 96,
-                  height: 96,
-                  borderRadius: RADIUS.lg,
-                  backgroundColor: COLORS.primaryLight,
-                }}
-                resizeMode="cover"
-              />
-            ) : (
-              <View
-                style={{
-                  width: 96,
-                  height: 96,
-                  borderRadius: RADIUS.lg,
-                  backgroundColor: COLORS.primaryLight,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: COLORS.border,
-                }}
-              >
-                <AppText
-                  variant="heading"
-                  color={COLORS.primary}
-                  style={{ fontWeight: '700' }}
-                >
-                  {pet.name.charAt(0).toUpperCase()}
-                </AppText>
-              </View>
-            )}
+          <PetPhoto
+            photoPath={pet.photo_path}
+            petName={pet.name}
+            style={styles.heroPhotoWrap}
+          />
 
-            <AppText
-              variant="heading"
-              color={COLORS.text}
-              style={{ marginTop: SPACING.md }}
-            >
-              {pet.name}
-            </AppText>
-
-            <AppText
-              variant="body"
-              color={COLORS.textSecondary}
-              style={{ marginTop: 2 }}
-            >
-              {formatLabel(pet.animal_type)} • {pet.breed}
-            </AppText>
-          </AppCard>
+          <Text style={styles.heroName}>{pet.name}</Text>
+          <Text style={styles.heroMeta}>
+            {pet.breed} · {formatPetAge(pet.date_of_birth, 'long')} ·{' '}
+            {formatLabel(pet.gender)}
+          </Text>
 
           {isEditing && form ? (
-            <AppCard style={{ gap: SPACING.md }}>
-              <AppText
-                variant="title"
-                color={COLORS.text}
-                style={{ fontWeight: '700' }}
-              >
-                Edit Pet Details
-              </AppText>
+            <View style={formStyles.card}>
+              <Text style={formStyles.sectionTitle}>Edit pet details</Text>
 
-              <Input
-                label="Name *"
-                value={form.name}
-                onChangeText={(name) => setForm({ ...form, name })}
-                error={formErrors.name}
-                placeholder="e.g. Milo"
-              />
-
-              <OptionSelector
-                label="Animal Type *"
-                options={SPECIES_OPTIONS}
-                value={form.animal_type}
-                onChange={(animal_type) => setForm({ ...form, animal_type })}
-                error={formErrors.animal_type}
-              />
-
-              <Input
-                label="Breed *"
-                value={form.breed}
-                onChangeText={(breed) => setForm({ ...form, breed })}
-                error={formErrors.breed}
-                placeholder="e.g. Golden Retriever"
-              />
-
-              <Input
-                label="Date of Birth (YYYY-MM-DD) *"
-                value={form.date_of_birth}
-                onChangeText={(date_of_birth) =>
-                  setForm({ ...form, date_of_birth })
-                }
-                error={formErrors.date_of_birth}
-                placeholder="YYYY-MM-DD"
-                autoCapitalize="none"
-              />
-
-              <OptionSelector
-                label="Gender *"
-                options={GENDER_OPTIONS}
-                value={form.gender}
-                onChange={(gender) => setForm({ ...form, gender })}
-                error={formErrors.gender}
-              />
-
-              <Input
-                label="Current Weight *"
-                value={form.current_weight}
-                onChangeText={(current_weight) =>
-                  setForm({ ...form, current_weight })
-                }
-                error={formErrors.current_weight}
-                keyboardType="decimal-pad"
-                placeholder="e.g. 12.5"
-              />
-
-              <OptionSelector
-                label="Weight Unit *"
-                options={WEIGHT_UNIT_OPTIONS}
-                value={form.weight_unit}
-                onChange={(weight_unit) => setForm({ ...form, weight_unit })}
-                error={formErrors.weight_unit}
-              />
-
-              <Input
-                label="Color"
-                value={form.color}
-                onChangeText={(color) => setForm({ ...form, color })}
-                placeholder="Optional"
-              />
-
-              <Input
-                label="Microchip Number"
-                value={form.microchip_number}
-                onChangeText={(microchip_number) =>
-                  setForm({ ...form, microchip_number })
-                }
-                placeholder="Optional"
-              />
-
-              <Input
-                label="Adoption Date (YYYY-MM-DD)"
-                value={form.adoption_date}
-                onChangeText={(adoption_date) =>
-                  setForm({ ...form, adoption_date })
-                }
-                error={formErrors.adoption_date}
-                placeholder="YYYY-MM-DD (optional)"
-                autoCapitalize="none"
-              />
-
-              <Input
-                label="Identification Details"
-                value={form.identification_details}
-                onChangeText={(identification_details) =>
-                  setForm({ ...form, identification_details })
-                }
-                placeholder="Optional markings or notes"
-                multiline
-                numberOfLines={3}
-                style={{ minHeight: 80, textAlignVertical: 'top' }}
-              />
-
-              <View style={{ gap: SPACING.sm, marginTop: SPACING.xs }}>
-                <AppButton
-                  title="Save Changes"
-                  onPress={handleSave}
-                  loading={isSaving}
-                  disabled={isSaving || isDeleting}
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Pet name *</Text>
+                <TextInput
+                  style={formStyles.input}
+                  value={form.name}
+                  onChangeText={(name) => setForm({ ...form, name })}
                 />
-                <AppButton
-                  title="Cancel"
-                  variant="outline"
-                  onPress={handleCancelEdit}
-                  disabled={isSaving}
+                {formErrors.name ? (
+                  <Text style={formStyles.errorText}>{formErrors.name}</Text>
+                ) : null}
+              </View>
+
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Animal type *</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {SPECIES_OPTIONS.map((option) => {
+                    const active = form.animal_type === option;
+                    return (
+                      <TouchableOpacity
+                        key={option}
+                        activeOpacity={0.8}
+                        onPress={() => setForm({ ...form, animal_type: option })}
+                        style={[
+                          formStyles.unitPill,
+                          {
+                            height: 38,
+                            borderWidth: 1,
+                            borderColor: active ? COLORS.primary : COLORS.border,
+                            backgroundColor: active
+                              ? COLORS.primary
+                              : COLORS.inputBackground,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            formStyles.unitText,
+                            active && formStyles.unitTextActive,
+                          ]}
+                        >
+                          {formatLabel(option)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Breed *</Text>
+                <TextInput
+                  style={formStyles.input}
+                  value={form.breed}
+                  onChangeText={(breed) => setForm({ ...form, breed })}
+                />
+                {formErrors.breed ? (
+                  <Text style={formStyles.errorText}>{formErrors.breed}</Text>
+                ) : null}
+              </View>
+
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Date of birth (YYYY-MM-DD) *</Text>
+                <TextInput
+                  style={formStyles.input}
+                  value={form.date_of_birth}
+                  onChangeText={(date_of_birth) =>
+                    setForm({ ...form, date_of_birth })
+                  }
+                  autoCapitalize="none"
+                />
+                {formErrors.date_of_birth ? (
+                  <Text style={formStyles.errorText}>
+                    {formErrors.date_of_birth}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Gender *</Text>
+                <View style={formStyles.toggleRow}>
+                  {GENDER_OPTIONS.map((option) => {
+                    const active = form.gender === option;
+                    return (
+                      <TouchableOpacity
+                        key={option}
+                        activeOpacity={0.8}
+                        onPress={() => setForm({ ...form, gender: option })}
+                        style={[
+                          formStyles.toggleButton,
+                          { height: 42 },
+                          active && formStyles.toggleButtonActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            formStyles.toggleText,
+                            { fontSize: 13 },
+                            active && formStyles.toggleTextActive,
+                          ]}
+                        >
+                          {formatLabel(option)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Current weight *</Text>
+                <View style={formStyles.weightRow}>
+                  <TextInput
+                    style={[formStyles.input, formStyles.weightInput]}
+                    value={form.current_weight}
+                    onChangeText={(current_weight) =>
+                      setForm({ ...form, current_weight })
+                    }
+                    keyboardType="decimal-pad"
+                  />
+                  <View style={formStyles.unitToggleWrap}>
+                    {WEIGHT_UNIT_OPTIONS.map((unit) => {
+                      const active = form.weight_unit === unit;
+                      return (
+                        <TouchableOpacity
+                          key={unit}
+                          activeOpacity={0.8}
+                          onPress={() => setForm({ ...form, weight_unit: unit })}
+                          style={[
+                            formStyles.unitPill,
+                            active && formStyles.unitPillActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              formStyles.unitText,
+                              active && formStyles.unitTextActive,
+                            ]}
+                          >
+                            {unit === 'lb' ? 'lbs' : 'kg'}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+                {formErrors.current_weight ? (
+                  <Text style={formStyles.errorText}>
+                    {formErrors.current_weight}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Color</Text>
+                <TextInput
+                  style={formStyles.input}
+                  placeholder="Optional"
+                  placeholderTextColor={COLORS.placeholder}
+                  value={form.color}
+                  onChangeText={(color) => setForm({ ...form, color })}
                 />
               </View>
-            </AppCard>
+
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Microchip number</Text>
+                <TextInput
+                  style={formStyles.input}
+                  placeholder="Optional"
+                  placeholderTextColor={COLORS.placeholder}
+                  value={form.microchip_number}
+                  onChangeText={(microchip_number) =>
+                    setForm({ ...form, microchip_number })
+                  }
+                />
+              </View>
+
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Adoption date (YYYY-MM-DD)</Text>
+                <TextInput
+                  style={formStyles.input}
+                  placeholder="Optional"
+                  placeholderTextColor={COLORS.placeholder}
+                  value={form.adoption_date}
+                  onChangeText={(adoption_date) =>
+                    setForm({ ...form, adoption_date })
+                  }
+                  autoCapitalize="none"
+                />
+                {formErrors.adoption_date ? (
+                  <Text style={formStyles.errorText}>
+                    {formErrors.adoption_date}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={formStyles.field}>
+                <Text style={formStyles.label}>Identification details</Text>
+                <TextInput
+                  style={formStyles.input}
+                  placeholder="Optional"
+                  placeholderTextColor={COLORS.placeholder}
+                  value={form.identification_details}
+                  onChangeText={(identification_details) =>
+                    setForm({ ...form, identification_details })
+                  }
+                />
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.82}
+                disabled={isSaving || isDeleting}
+                onPress={handleSave}
+                style={[
+                  formStyles.saveButton,
+                  (isSaving || isDeleting) && formStyles.saveButtonDisabled,
+                ]}
+              >
+                {isSaving ? (
+                  <ActivityIndicator color={COLORS.surface} />
+                ) : (
+                  <Text style={formStyles.saveButtonText}>Save changes</Text>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.75}
+                disabled={isSaving}
+                onPress={handleBack}
+                style={[styles.editPill, { justifyContent: 'center', height: 48, borderRadius: 14 }]}
+              >
+                <Text style={[styles.editPillText, { fontSize: 15 }]}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+            </View>
           ) : (
             <>
-              <AppCard>
-                <AppText
-                  variant="title"
-                  color={COLORS.text}
-                  style={{ fontWeight: '700', marginBottom: SPACING.sm }}
-                >
-                  Profile Details
-                </AppText>
+              <Text style={styles.sectionHeading}>About {pet.name}</Text>
 
+              <View style={styles.aboutCard}>
                 <DetailRow
-                  label="Animal Type"
-                  value={formatLabel(pet.animal_type)}
+                  label="Date of birth"
+                  value={formatLongDate(pet.date_of_birth)}
                 />
-                <DetailRow label="Breed" value={pet.breed} />
-                <DetailRow label="Date of Birth" value={pet.date_of_birth} />
                 <DetailRow label="Gender" value={formatLabel(pet.gender)} />
+                <DetailRow label="Breed" value={pet.breed} />
                 <DetailRow
-                  label="Current Weight"
+                  label="Current weight"
                   value={`${pet.current_weight} ${pet.weight_unit}`}
                 />
                 <DetailRow label="Color" value={pet.color} />
                 <DetailRow
-                  label="Microchip Number"
+                  label="Microchip number"
                   value={pet.microchip_number}
                 />
-                <DetailRow label="Adoption Date" value={pet.adoption_date} />
                 <DetailRow
-                  label="Identification"
-                  value={pet.identification_details}
+                  label="Adoption date"
+                  value={
+                    pet.adoption_date ? formatLongDate(pet.adoption_date) : null
+                  }
                 />
-              </AppCard>
+                <DetailRow
+                  label="Identification details"
+                  value={pet.identification_details}
+                  isLast
+                />
+              </View>
 
+              <Text style={styles.sectionHeading}>{pet.name}&apos;s Care</Text>
 
-      <View style={{ gap: SPACING.sm }}>
-        <AppButton
-          title="Vaccination Records"
-          variant="outline"
-          onPress={() =>
-            router.push({
-              pathname: '/(tabs)/Vaccination',
-              params: { petId: pet.id },
-            })
-          }
-          disabled={isDeleting}
-        />
+              <View style={styles.careGrid}>
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  style={styles.careTile}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(tabs)/Vaccination',
+                      params: { petId: pet.id },
+                    })
+                  }
+                >
+                  <View
+                    style={[styles.careIconBox, { backgroundColor: '#F8ECD0' }]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'syringe',
+                        android: 'vaccines',
+                        web: 'vaccines',
+                      }}
+                      size={20}
+                      tintColor="#8C6218"
+                    />
+                  </View>
+                  <Text style={styles.careTileTitle}>Vaccinations</Text>
+                  <Text style={styles.careTileSubtitle} numberOfLines={2}>
+                    {careSummary.vaccination}
+                  </Text>
+                </TouchableOpacity>
 
-        <AppButton
-          title="Edit"
-          onPress={handleStartEdit}
-          disabled={isDeleting}
-        />
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  style={styles.careTile}
+                  onPress={() => router.push('/(tabs)/care')}
+                >
+                  <View
+                    style={[styles.careIconBox, { backgroundColor: '#F7DFD6' }]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'pills',
+                        android: 'medication',
+                        web: 'medication',
+                      }}
+                      size={20}
+                      tintColor="#9C4D34"
+                    />
+                  </View>
+                  <Text style={styles.careTileTitle}>Medications</Text>
+                  <Text style={styles.careTileSubtitle} numberOfLines={2}>
+                    {careSummary.medication}
+                  </Text>
+                </TouchableOpacity>
 
-        <AppButton
-          title="Delete Pet"
-          variant="outline"
-          onPress={handleConfirmDelete}
-          loading={isDeleting}
-          disabled={isDeleting}
-          style={{ borderColor: COLORS.error }}
-        />
-      </View>
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  style={styles.careTile}
+                  onPress={() => router.push('/(tabs)/care')}
+                >
+                  <View
+                    style={[
+                      styles.careIconBox,
+                      { backgroundColor: COLORS.primaryLight },
+                    ]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'scalemass',
+                        android: 'monitor_weight',
+                        web: 'monitor_weight',
+                      }}
+                      size={20}
+                      tintColor={COLORS.primary}
+                    />
+                  </View>
+                  <Text style={styles.careTileTitle}>Weight tracking</Text>
+                  <Text style={styles.careTileSubtitle} numberOfLines={2}>
+                    {pet.current_weight} {pet.weight_unit}
+                  </Text>
+                </TouchableOpacity>
 
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  style={styles.careTile}
+                  onPress={() => router.push('/(tabs)/care')}
+                >
+                  <View
+                    style={[
+                      styles.careIconBox,
+                      { backgroundColor: COLORS.primaryLight },
+                    ]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'fork.knife',
+                        android: 'restaurant',
+                        web: 'restaurant',
+                      }}
+                      size={20}
+                      tintColor={COLORS.primary}
+                    />
+                  </View>
+                  <Text style={styles.careTileTitle}>Food & Feeding</Text>
+                  <Text style={styles.careTileSubtitle} numberOfLines={2}>
+                    {careSummary.feeding}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  style={styles.careTile}
+                  onPress={() => router.push('/(tabs)/care')}
+                >
+                  <View
+                    style={[styles.careIconBox, { backgroundColor: '#EFE9DD' }]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'scissors',
+                        android: 'content_cut',
+                        web: 'content_cut',
+                      }}
+                      size={20}
+                      tintColor={COLORS.text}
+                    />
+                  </View>
+                  <Text style={styles.careTileTitle}>Grooming</Text>
+                  <Text style={styles.careTileSubtitle} numberOfLines={2}>
+                    {careSummary.grooming}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  style={styles.careTile}
+                  onPress={() => router.push('/(tabs)/calendar')}
+                >
+                  <View
+                    style={[styles.careIconBox, { backgroundColor: '#EFE9DD' }]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'stethoscope',
+                        android: 'stethoscope',
+                        web: 'stethoscope',
+                      }}
+                      size={20}
+                      tintColor={COLORS.text}
+                    />
+                  </View>
+                  <Text style={styles.careTileTitle}>
+                    Veterinary appointments
+                  </Text>
+                  <Text style={styles.careTileSubtitle} numberOfLines={2}>
+                    {careSummary.appointment}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.82}
+                style={styles.emergencyCard}
+                onPress={() =>
+                  Alert.alert(
+                    'Emergency information',
+                    careSummary.emergency
+                  )
+                }
+              >
+                <View
+                  style={[styles.careIconBox, { backgroundColor: '#F7DFD6' }]}
+                >
+                  <SymbolView
+                    name={{
+                      ios: 'phone.badge.plus',
+                      android: 'contact_emergency',
+                      web: 'contact_emergency',
+                    }}
+                    size={20}
+                    tintColor={COLORS.error}
+                  />
+                </View>
+                <View style={styles.emergencyBody}>
+                  <Text style={styles.emergencyTitle}>
+                    Emergency information
+                  </Text>
+                  <Text style={styles.emergencySub} numberOfLines={2}>
+                    {careSummary.emergency}
+                  </Text>
+                </View>
+                <SymbolView
+                  name={{
+                    ios: 'chevron.right',
+                    android: 'chevron_right',
+                    web: 'chevron_right',
+                  }}
+                  size={18}
+                  tintColor={COLORS.textSecondary}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={isDeleting}
+                style={[styles.deleteButton, isDeleting && { opacity: 0.6 }]}
+                onPress={handleConfirmDelete}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator color={COLORS.error} />
+                ) : (
+                  <Text style={styles.deleteButtonText}>Delete Pet</Text>
+                )}
+              </TouchableOpacity>
             </>
           )}
         </ScrollView>
       )}
-    </ScreenWrapper>
+    </SafeAreaView>
   );
 }
