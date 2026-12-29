@@ -1,5 +1,6 @@
 import type { CreatePetInput, PetGender, PetSpecies, WeightUnit } from '@/types/pet';
 import type { CreateVaccinationInput } from '@/types/vaccination';
+import type { CreateMedicationInput } from '@/types/medication';
 const VALID_PET_SPECIES: readonly PetSpecies[] = [
   'dog',
   'cat',
@@ -204,3 +205,78 @@ export function validateVaccination(
     errors,
   };
 }
+
+export interface MedicationFormErrors {
+  name?: string;
+  instructions?: string;
+  frequency?: string;
+  start_date?: string;
+  end_date?: string;
+}
+
+export interface MedicationValidationResult {
+  isValid: boolean;
+  errors: MedicationFormErrors;
+}
+
+function isValidDate(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return false;
+  }
+
+  const [year, month, day] = date.split('-').map(Number);
+  const parsedDate = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    parsedDate.getUTCFullYear() === year &&
+    parsedDate.getUTCMonth() === month - 1 &&
+    parsedDate.getUTCDate() === day
+  );
+}
+
+export function validateMedication(
+  medication: CreateMedicationInput
+): MedicationValidationResult {
+  const errors: MedicationFormErrors = {};
+
+  // Medication name
+  if (!medication.name.trim()) {
+    errors.name = 'Medication name is required.';
+  }
+
+  // Instructions
+  if (!medication.instructions.trim()) {
+    errors.instructions = 'Medication instructions are required.';
+  }
+
+  // Frequency
+  if (!medication.frequency.trim()) {
+    errors.frequency = 'Medication frequency is required.';
+  }
+
+  // Start date
+  if (!isValidDate(medication.start_date)) {
+    errors.start_date = 'Enter a valid start date.';
+  }
+
+  // End date
+  if (medication.end_date) {
+    if (!isValidDate(medication.end_date)) {
+      errors.end_date = 'Enter a valid end date.';
+    } else if (
+      isValidDate(medication.start_date) &&
+      medication.end_date < medication.start_date
+    ) {
+      errors.end_date =
+        'End date cannot be earlier than start date.';
+    }
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+
+
